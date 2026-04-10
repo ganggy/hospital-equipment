@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายงานผู้บริหาร - รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>รายงานภาพรวมสำหรับผู้บริหาร (Executive Reports)</h2>
+                    <div class="breadcrumb">หน้าหลัก / รายงาน</div>
+                </div>
+                <button class="btn btn-ghost" onclick="window.print()"><span class="icon">🖨️</span>
+                    พิมพ์หน้านี้</button>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-value" id="valTotalEq">0</div>
+                    <div class="stat-label">มูลค่าครุภัณฑ์ทั้งหมด (บาท)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🔧</div>
+                    <div class="stat-value" id="valTotalRepair">0</div>
+                    <div class="stat-label">ค่าซ่อมบำรุงสะสม (บาท)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-value" id="valRepairYear">0</div>
+                    <div class="stat-label">จำนวนการซ่อมในปีนี้ (ครั้ง)</div>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>สัดส่วนมูลค่าครุภัณฑ์ตามประเภท</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>ประวัติค่าซ่อมบำรุงรายเดือน (ปีนี้)</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="repairChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>สรุปครุภัณฑ์แยกตามแผนก / ศูนย์บริการ</h3>
+                </div>
+                <div class="table-wrapper">
+                    <table id="deptTable">
+                        <thead>
+                            <tr>
+                                <th>แผนก</th>
+                                <th style="text-align:right">จำนวนครุภัณฑ์ (เครื่อง)</th>
+                                <th style="text-align:right">ใช้งานได้</th>
+                                <th style="text-align:right">ชำรุด</th>
+                                <th style="text-align:right">รวมมูลค่า (บาท)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="5" class="empty-state">กำลังโหลด...</td>
+                            </tr>
+                        </tbody>
+                        <tfoot id="deptTableFoot" style="font-weight: bold; background: rgba(0,0,0,0.2);"></tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 24px;">
+                <div class="card-header">
+                    <h3>ครุภัณฑ์ที่ซ่อมบ่อยในปีนี้ (Top 10)</h3>
+                </div>
+                <div class="table-wrapper">
+                    <table id="topRepairsTable">
+                        <thead>
+                            <tr>
+                                <th>เลขครุภัณฑ์</th>
+                                <th>ชื่อครุภัณฑ์</th>
+                                <th style="text-align:right">จำนวนครั้งที่ซ่อม</th>
+                                <th style="text-align:right">รวมค่าซ่อม (บาท)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="4" class="empty-state">กำลังโหลด...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+            initSidebar('reports');
+
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.font.family = 'Prompt';
+
+            await loadSummary();
+            await loadCategoryReport();
+            await loadRepairReport();
+            await loadDeptReport();
+        }
+
+        async function loadSummary() {
+            try {
+                const data = await API.get('/api/reports/summary');
+                // Total value will be calced in category
+                document.getElementById('valTotalRepair').innerText = formatNumber(data.repair_cost_total);
+                document.getElementById('valRepairYear').innerText = formatNumber(data.repairs_this_year);
+            } catch (err) { }
+        }
+
+        async function loadCategoryReport() {
+            try {
+                const data = await API.get('/api/reports/by-category');
+
+                // Sum total value
+                const totalValue = data.reduce((sum, d) => sum + Number(d.total_value), 0);
+                document.getElementById('valTotalEq').innerText = formatNumber(totalValue);
+
+                const ctx = document.getElementById('categoryChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: data.map(d => d.category_name || 'ไม่ระบุ'),
+                        datasets: [{
+                            data: data.map(d => Number(d.total_value)),
+                            backgroundColor: ['#0d7377', '#14a3a8', '#32e0c4', '#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b'],
+                            borderWidth: 1, borderColor: '#111827'
+                        }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'right' },
+                            tooltip: { callbacks: { label: (ctx) => ` ฿${formatNumber(ctx.raw)}` } }
+                        }
+                    }
+                });
+            } catch (err) { }
+        }
+
+        async function loadRepairReport() {
+            try {
+                const data = await API.get(`/api/reports/repairs?year=${new Date().getFullYear()}`);
+
+                // Chart
+                const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+                const chartData = new Array(12).fill(0);
+                data.monthly.forEach(m => { chartData[m.month - 1] = Number(m.total_cost); });
+
+                const ctx = document.getElementById('repairChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: months,
+                        datasets: [{
+                            label: 'ค่าซ่อมบำรุง (บาท)',
+                            data: chartData,
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.3
+                        }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+
+                // Top repairs table
+                const tbody = document.querySelector('#topRepairsTable tbody');
+                if (data.top_repaired.length === 0) tbody.innerHTML = '<tr><td colspan="4" class="empty-state">ไม่มีข้อมูลการซ่อมในปีนี้</td></tr>';
+                else tbody.innerHTML = data.top_repaired.map(d => `
+          <tr>
+            <td><a href="/equipment-detail.html?id=${d.asset_no.replace(/[^a-zA-Z0-9-]/g, '')}" style="color:var(--accent)">${d.asset_no}</a></td>
+            <td>${d.asset_name}</td>
+            <td style="text-align:right">${d.repair_count}</td>
+            <td style="text-align:right; color:var(--danger)">฿${formatNumber(d.total_cost)}</td>
+          </tr>
+        `).join('');
+
+            } catch (err) { }
+        }
+
+        async function loadDeptReport() {
+            try {
+                const data = await API.get('/api/reports/by-department');
+                const tbody = document.querySelector('#deptTable tbody');
+
+                let sumCount = 0, sumActive = 0, sumBroken = 0, sumVal = 0;
+
+                tbody.innerHTML = data.map(d => {
+                    sumCount += Number(d.equipment_count);
+                    sumActive += Number(d.active_count);
+                    sumBroken += Number(d.broken_count);
+                    sumVal += Number(d.total_value);
+                    return `
+          <tr>
+            <td>${d.dept_name || 'ไม่ระบุ'}</td>
+            <td style="text-align:right">${formatNumber(d.equipment_count)}</td>
+            <td style="text-align:right; color:var(--success)">${formatNumber(d.active_count)}</td>
+            <td style="text-align:right; color:var(--danger)">${formatNumber(d.broken_count)}</td>
+            <td style="text-align:right">฿${formatNumber(d.total_value)}</td>
+          </tr>
+        `}).join('');
+
+                document.getElementById('deptTableFoot').innerHTML = `
+          <tr>
+            <td>รวมทั้งหมด</td>
+            <td style="text-align:right">${formatNumber(sumCount)}</td>
+            <td style="text-align:right; color:var(--success)">${formatNumber(sumActive)}</td>
+            <td style="text-align:right; color:var(--danger)">${formatNumber(sumBroken)}</td>
+            <td style="text-align:right">฿${formatNumber(sumVal)}</td>
+          </tr>
+        `;
+            } catch (err) { }
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

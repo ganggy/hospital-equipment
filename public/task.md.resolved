@@ -1,0 +1,7 @@
+# Tasks to Make the Hospital Equipment System Operational
+
+- [ ] Check if the server starts properly
+- [ ] Investigate and fix Department Sync (0 out of 45 imported issue)
+- [ ] Verify Thai character encoding from DB and HOSxP
+- [ ] Verify First-time Setup and Admin Login flow
+- [ ] Check Equipment CRUD errors if any

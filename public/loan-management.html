@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ยืม-คืนอุปกรณ์ - รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>ยืม-คืนอุปกรณ์</h2>
+                    <div class="breadcrumb">หน้าหลัก / จัดการการยืม-คืน</div>
+                </div>
+                <button class="btn btn-primary" onclick="openBorrowModal()">+ บันทึกการยืม</button>
+            </div>
+
+            <div class="card">
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab(this, 'active-loans')">กำลังยืม (Active)</button>
+                    <button class="tab" onclick="switchTab(this, 'history-loans')">ประวัติการคืน (History)</button>
+                </div>
+
+                <div id="active-loans" class="tab-content active">
+                    <div class="table-wrapper">
+                        <table id="activeTable">
+                            <thead>
+                                <tr>
+                                    <th>วันที่ยืม</th>
+                                    <th>ครุภัณฑ์</th>
+                                    <th>แผนกที่ยืมไป</th>
+                                    <th>ผู้อนุมัติยืม</th>
+                                    <th>กำหนดคืน</th>
+                                    <th>จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="6" class="empty-state">กำลังโหลด...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="history-loans" class="tab-content">
+                    <div class="table-wrapper">
+                        <table id="historyTable">
+                            <thead>
+                                <tr>
+                                    <th>วันที่ยืม</th>
+                                    <th>ครุภัณฑ์</th>
+                                    <th>แผนกที่ยืมไป</th>
+                                    <th>วันที่คืน</th>
+                                    <th>ผู้รับคืน</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="5" class="empty-state">กำลังโหลด...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalContainer"></div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+            initSidebar('loan');
+            await loadLoans();
+            setupModals();
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const prefillAsset = urlParams.get('asset');
+            if (prefillAsset) {
+                openBorrowModal(prefillAsset);
+            }
+        }
+
+        function switchTab(btn, tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        async function loadLoans() {
+            try {
+                const data = await API.get('/api/loans');
+                const active = data.filter(d => d.status === 'active');
+                const history = data.filter(d => d.status === 'returned');
+
+                const activeBody = document.querySelector('#activeTable tbody');
+                if (active.length === 0) activeBody.innerHTML = '<tr><td colspan="6" class="empty-state">ไม่มีรายการยืมที่ค้างอยู่</td></tr>';
+                else activeBody.innerHTML = active.map(d => `
+          <tr>
+            <td>${formatDate(d.loan_date)}</td>
+            <td>
+              <a href="/equipment-detail.html?id=${d.equipment_id}" style="color:var(--accent)">${d.asset_no}</a>
+              <div style="font-size:0.8rem">${d.asset_name}</div>
+            </td>
+            <td>${d.to_dept_name || '-'}</td>
+            <td>${d.loan_by || '-'}</td>
+            <td>${formatDate(d.expected_return_date)}</td>
+            <td><button class="btn btn-sm btn-success" onclick="returnEq(${d.id})">รับคืน</button></td>
+          </tr>
+        `).join('');
+
+                const historyBody = document.querySelector('#historyTable tbody');
+                if (history.length === 0) historyBody.innerHTML = '<tr><td colspan="5" class="empty-state">ไม่มีประวัติการคืน</td></tr>';
+                else historyBody.innerHTML = history.map(d => `
+          <tr>
+            <td>${formatDate(d.loan_date)}</td>
+            <td>
+              <a href="/equipment-detail.html?id=${d.equipment_id}" style="color:var(--accent)">${d.asset_no}</a>
+              <div style="font-size:0.8rem">${d.asset_name}</div>
+            </td>
+            <td>${d.to_dept_name || '-'}</td>
+            <td>${formatDateTime(d.actual_return_date)}</td>
+            <td>${d.return_by || '-'}</td>
+          </tr>
+        `).join('');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function returnEq(loanId) {
+            if (!confirm('ยืนยันการรับคืนอุปกรณ์นี้?')) return;
+            try {
+                await API.put(`/api/loans/${loanId}/return`, {});
+                showToast('รับคืนอุปกรณ์สำเร็จ');
+                loadLoans();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function setupModals() {
+            const container = document.getElementById('modalContainer');
+            container.innerHTML = `
+        <div class="modal-overlay" id="modalBorrow">
+          <div class="modal">
+            <div class="modal-header">
+              <h3>บันทึกการยืมอุปกรณ์</h3>
+              <button class="modal-close" onclick="closeBorrowModal()">&times;</button>
+            </div>
+            <form id="borrowForm">
+              <div class="modal-body">
+                <div class="form-group">
+                  <label>ค้นหาอุปกรณ์ที่ว่าง (กรุณาเลือกวันที่ก่อน)</label>
+                  <div style="display:flex; gap:8px;">
+                     <input type="date" id="bDate" class="form-control" value="${new Date().toISOString().split('T')[0]}" onchange="loadAvailableEq()" style="width: 150px;">
+                     <select id="bEquipment" class="form-control" required>
+                       <option value="">-- กำลังโหลด --</option>
+                     </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>แผนกที่ยืมไปปฎิบัติงาน *</label>
+                  <select id="bDept" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label>คาดว่าจะคืนวันที่</label>
+                  <input type="date" id="bReturn" class="form-control">
+                </div>
+                <div class="form-group">
+                  <label>วัตถุประสงค์</label>
+                  <input type="text" id="bPurpose" class="form-control" required placeholder="เช่น ยืมไปจัดกิจกรรม...">
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" onclick="closeBorrowModal()">ยกเลิก</button>
+                <button type="submit" class="btn btn-primary" id="btnSubmitBorrow">บันทึก</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+            loadDepartments('bDept');
+            loadAvailableEq();
+
+            document.getElementById('borrowForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                document.getElementById('btnSubmitBorrow').disabled = true;
+                try {
+                    await API.post('/api/loans', {
+                        equipment_id: document.getElementById('bEquipment').value,
+                        to_dept_id: document.getElementById('bDept').value,
+                        expected_return_date: document.getElementById('bReturn').value,
+                        purpose: document.getElementById('bPurpose').value
+                    });
+                    showToast('บันทึกการยืมสำเร็จ');
+                    closeBorrowModal();
+                    loadLoans();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                } finally {
+                    document.getElementById('btnSubmitBorrow').disabled = false;
+                }
+            });
+        }
+
+        async function loadAvailableEq(prefillId = null) {
+            try {
+                const date = document.getElementById('bDate').value;
+                const data = await API.get(`/api/loans/available?date=${date}`);
+                const sel = document.getElementById('bEquipment');
+                sel.innerHTML = '<option value="">-- เลือกครุภัณฑ์ --</option>';
+                data.forEach(eq => {
+                    sel.innerHTML += `<option value="${eq.id}" ${eq.id == prefillId ? 'selected' : ''}>${eq.asset_no} - ${eq.asset_name} [ปัจจุบัน: ${eq.current_dept_name || '-'}]</option>`;
+                });
+            } catch (err) {
+                showToast('โหลดรายการอุปกรณ์ว่างไม่สำเร็จ', 'error');
+            }
+        }
+
+        function openBorrowModal(prefillId = null) {
+            document.getElementById('modalBorrow').classList.add('show');
+            if (prefillId) {
+                setTimeout(() => loadAvailableEq(prefillId), 100);
+            } else {
+                loadAvailableEq();
+            }
+        }
+        function closeBorrowModal() { document.getElementById('modalBorrow').classList.remove('show'); document.getElementById('borrowForm').reset(); }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ฟอร์มครุภัณฑ์ - รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2><a href="/equipment-list.html" style="text-decoration:none; color:inherit;">⬅️ กลับ</a> | <span
+                            id="pageTitle">เพิ่มครุภัณฑ์ใหม่</span></h2>
+                    <div class="breadcrumb">หน้าหลัก / ครุภัณฑ์ทั้งหมด / จัดการข้อมูล</div>
+                </div>
+            </div>
+
+            <div class="card" style="max-width: 900px; margin: 0 auto;">
+                <form id="eqForm">
+                    <div class="card-header">
+                        <h3>ข้อมูลหลัก</h3>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>เลขครุภัณฑ์ (Asset No.)</label>
+                            <div style="display:flex; gap:8px; align-items:center;">
+                                <input type="text" id="asset_no" class="form-control"
+                                    placeholder="เช่น COM-67-001 หรือกดปุ่มเจนเลขอัตโนมัติ">
+                                <button type="button" id="btnGenerateAssetNo" class="btn btn-ghost btn-sm"
+                                    style="white-space:nowrap;">เจนเลข</button>
+                            </div>
+                            <small id="assetNoHint" style="display:block; margin-top:6px; color: var(--warning);">
+                                หากไม่มีเลขครุภัณฑ์จริง สามารถกด "เจนเลข" ได้ ระบบจะบันทึกว่าเป็นเลขที่สร้างอัตโนมัติ
+                            </small>
+                            <small id="assetNoWarning"
+                                style="display:none; margin-top:6px; color: var(--warning);"></small>
+                        </div>
+                        <div class="form-group">
+                            <label>ชื่อครุภัณฑ์ *</label>
+                            <input type="text" id="asset_name" class="form-control" required
+                                placeholder="เช่น PC i5 RAM 8GB">
+                        </div>
+
+                        <div class="form-group">
+                            <label>หมวดหมู่ / ประเภท</label>
+                            <select id="category_id" class="form-control">
+                                <option value="">-- กำลังโหลด --</option>
+                            </select>
+                            <small id="categoryNoAssetWarn"
+                                style="display:none; margin-top:6px; color: var(--warning);"></small>
+                        </div>
+                        <div class="form-group">
+                            <label>สถานะการใช้งาน</label>
+                            <select id="status" class="form-control">
+                                <option value="active">ใช้งานปกติ (Active)</option>
+                                <option value="available">เครื่องสำรองว่าง (Available)</option>
+                                <option value="broken">ชำรุดรอซ่อม (Broken)</option>
+                                <option value="retired">ปลดระวาง/จำหน่าย (Retired)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>ยี่ห้อ (Brand)</label>
+                            <input type="text" id="brand" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>รุ่น (Model)</label>
+                            <input type="text" id="model" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>หมายเลขเครื่อง (Serial / S/N)</label>
+                            <input type="text" id="serial_no" class="form-control">
+                        </div>
+                        <div class="form-group"></div>
+
+                        <div class="form-group full-width">
+                            <label>รายละเอียดสเปก (Specification)</label>
+                            <textarea id="spec" class="form-control" rows="3"
+                                placeholder="CPU, RAM, HDD, OS..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="card-header" style="margin-top: 24px;">
+                        <h3>ข้อมูลการจัดซื้อและประจำการ</h3>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>วันที่ซื้อ / รับเข้า</label>
+                            <input type="date" id="purchase_date" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>ราคาที่ซื้อ (บาท)</label>
+                            <input type="number" id="purchase_price" class="form-control" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label>วันที่หมดประกัน</label>
+                            <input type="date" id="warranty_expire" class="form-control">
+                        </div>
+                        <div class="form-group"></div>
+
+                        <div class="form-group">
+                            <label>แผนกประจำ (Home Dept)</label>
+                            <select id="home_dept_id" class="form-control"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>แผนกที่ใช้งานปัจจุบัน</label>
+                            <select id="current_dept_id" class="form-control"></select>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <label>หมายเหตุ</label>
+                            <textarea id="notes" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+
+                    <div
+                        style="margin-top: 32px; display: flex; gap: 12px; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 24px;">
+                        <button type="button" class="btn btn-ghost" onclick="window.history.back()">ยกเลิก</button>
+                        <button type="button" id="btnDelete" class="btn btn-danger"
+                            style="display: none; margin-right: auto;" onclick="deleteEq()">ลบข้อมูล</button>
+                        <button type="submit" class="btn btn-primary" id="btnSubmit">บันทึกข้อมูล</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let isEditMode = false;
+        let currentEqId = null;
+        let autoNoWarning = '';
+
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+
+            if (user.role !== 'admin') {
+                showToast('คุณไม่มีสิทธิ์เข้าถึงหน้านี้', 'error');
+                setTimeout(() => window.location.href = '/equipment-list.html', 1500);
+                return;
+            }
+
+            const urlParams = new URLSearchParams(window.location.search);
+            currentEqId = urlParams.get('id');
+            isEditMode = !!currentEqId;
+
+            initSidebar(isEditMode ? 'equipment' : 'add');
+
+            // Load dropdowns concurrently
+            await Promise.all([
+                loadCategories('category_id'),
+                loadDepartments('home_dept_id'),
+                loadDepartments('current_dept_id')
+            ]);
+
+            if (isEditMode) {
+                document.getElementById('pageTitle').innerText = 'แก้ไขครุภัณฑ์';
+                document.getElementById('btnSubmit').innerText = 'อัปเดตข้อมูล';
+                document.getElementById('btnDelete').style.display = 'inline-flex';
+                await loadEqData();
+            }
+
+            bindAutoAssetNoEvents();
+        }
+
+        async function loadEqData() {
+            try {
+                const data = await API.get(`/api/equipment/${currentEqId}`);
+                for (const [key, val] of Object.entries(data)) {
+                    const el = document.getElementById(key);
+                    if (el) {
+                        if (el.type === 'date' && val) {
+                            el.value = new Date(val).toISOString().split('T')[0];
+                        } else {
+                            el.value = val;
+                        }
+                    }
+                }
+                updateNoNumberWarning();
+            } catch (err) {
+                showToast('ไม่สามารถโหลดข้อมูลเพื่อแก้ไขได้: ' + err.message, 'error');
+            }
+        }
+
+        function bindAutoAssetNoEvents() {
+            const categorySelect = document.getElementById('category_id');
+            const assetNoInput = document.getElementById('asset_no');
+            const genBtn = document.getElementById('btnGenerateAssetNo');
+
+            categorySelect.addEventListener('change', updateNoNumberWarning);
+            assetNoInput.addEventListener('input', updateNoNumberWarning);
+            genBtn.addEventListener('click', generateAssetNo);
+            updateNoNumberWarning();
+        }
+
+        function updateNoNumberWarning() {
+            const assetNo = document.getElementById('asset_no').value.trim();
+            const categoryText = document.getElementById('category_id').selectedOptions[0]?.text || 'ไม่ระบุหมวดหมู่';
+            const categoryWarnEl = document.getElementById('categoryNoAssetWarn');
+            const noEl = document.getElementById('assetNoWarning');
+
+            if (!assetNo) {
+                categoryWarnEl.style.display = 'block';
+                categoryWarnEl.textContent = `สถานะ: ยังไม่มีเลขครุภัณฑ์จริง ระบบจะสร้างเลขอัตโนมัติในหมวดหมู่ "${categoryText}"`;
+            } else {
+                categoryWarnEl.style.display = 'none';
+                categoryWarnEl.textContent = '';
+            }
+
+            if (autoNoWarning) {
+                noEl.style.display = 'block';
+                noEl.textContent = autoNoWarning;
+            } else {
+                noEl.style.display = 'none';
+                noEl.textContent = '';
+            }
+        }
+
+        function buildLocalAssetNo() {
+            const categorySelect = document.getElementById('category_id');
+            const categoryText = categorySelect.selectedOptions[0]?.text || 'GEN';
+            const tokenRaw = categoryText.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const token = (tokenRaw || 'GEN').slice(0, 4);
+            const now = new Date();
+            const yy = String(now.getFullYear()).slice(-2);
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const seq = String(Math.floor(Math.random() * 9000) + 1000);
+            return `AUTO-${token}-${yy}${mm}-${seq}`;
+        }
+
+        async function generateAssetNo() {
+            const btn = document.getElementById('btnGenerateAssetNo');
+            const categoryId = document.getElementById('category_id').value;
+            const query = categoryId ? `?category_id=${encodeURIComponent(categoryId)}` : '';
+            const originalText = btn.innerText;
+
+            try {
+                btn.disabled = true;
+                btn.innerText = 'กำลังเจน...';
+                const data = await API.get(`/api/equipment/generate-asset-no${query}`);
+                document.getElementById('asset_no').value = data.asset_no || '';
+                autoNoWarning = data.warning || '';
+                updateNoNumberWarning();
+                showToast('สร้างเลขครุภัณฑ์อัตโนมัติเรียบร้อย', 'info');
+            } catch (err) {
+                const fallback = buildLocalAssetNo();
+                document.getElementById('asset_no').value = fallback;
+                autoNoWarning = 'สร้างเลขอัตโนมัติจากหน้าเว็บชั่วคราว (กรณี API ไม่พร้อม) โปรดบันทึกเพื่อยืนยันเลขในระบบ';
+                updateNoNumberWarning();
+                showToast('API เจนเลขไม่พร้อม ระบบใช้เลขชั่วคราวให้แล้ว', 'info');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = originalText;
+            }
+        }
+
+        document.getElementById('eqForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnSubmit');
+            btn.disabled = true;
+            btn.innerHTML = 'กำลังบันทึก...';
+
+            try {
+                if (isEditMode && !document.getElementById('asset_no').value.trim()) {
+                    throw new Error('โหมดแก้ไขต้องมีเลขครุภัณฑ์ กรุณากดปุ่มเจนเลขหรือกรอกเลขก่อนบันทึก');
+                }
+
+                const payload = ['asset_no', 'asset_name', 'category_id', 'status', 'brand', 'model', 'serial_no', 'spec', 'purchase_date', 'purchase_price', 'warranty_expire', 'home_dept_id', 'current_dept_id', 'notes'].reduce((acc, id) => {
+                    const el = document.getElementById(id);
+                    if (el.value.trim() !== '') acc[id] = el.value;
+                    return acc;
+                }, {});
+
+                // Date cleanups
+                if (payload.purchase_date === '') delete payload.purchase_date;
+                if (payload.warranty_expire === '') delete payload.warranty_expire;
+
+                let selectedId = currentEqId;
+                if (isEditMode) {
+                    await API.put(`/api/equipment/${currentEqId}`, payload);
+                    showToast('อัปเดตข้อมูลสำเร็จ');
+                } else {
+                    const data = await API.post('/api/equipment', payload);
+                    selectedId = data.id;
+                    if (data.warning) {
+                        showToast(data.warning, 'info');
+                    } else {
+                        showToast('เพิ่มครุภัณฑ์ใหม่สำเร็จ');
+                    }
+                }
+
+                setTimeout(() => {
+                    window.location.href = `/equipment-detail.html?id=${selectedId}`;
+                }, 1000);
+
+            } catch (err) {
+                showToast(err.message, 'error');
+                btn.disabled = false;
+                btn.innerHTML = isEditMode ? 'อัปเดตข้อมูล' : 'บันทึกข้อมูล';
+            }
+        });
+
+        async function deleteEq() {
+            if (!confirm('ยืนยันที่จะลบครุภัณฑ์นี้ใช่หรือไม่? ⚠️ ข้อมูลประวัติการซ่อมและยืมจะถูกลบไปด้วยทั้งหมด')) return;
+            try {
+                await API.delete(`/api/equipment/${currentEqId}`);
+                showToast('ลบข้อมูลสำเร็จ');
+                setTimeout(() => window.location.href = '/equipment-list.html', 1000);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

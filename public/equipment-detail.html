@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายละเอียดครุภัณฑ์ - รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2><a href="/equipment-list.html" style="text-decoration:none; color:inherit;">⬅️ กลับ</a> |
+                        รายละเอียดครุภัณฑ์</h2>
+                    <div class="breadcrumb">หน้าหลัก / ครุภัณฑ์ทั้งหมด / <span id="eqName">-</span></div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-warning" id="btnLoan" style="display: none;" onclick="openBorrowModal()">
+                        <span class="icon">🔄</span> ยืมอุปกรณ์นี้
+                    </button>
+                    <a id="btnEdit" href="#" class="btn btn-primary" style="display: none;"><span class="icon">✏️</span>
+                        แก้ไขข้อมูล</a>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <!-- Main details -->
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header">
+                        <h3 id="eqAssetNoHeader">-</h3>
+                        <div id="eqStatusBadge"></div>
+                    </div>
+
+                    <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 300px;">
+                            <table style="width: 100%; border: none;">
+                                <tbody>
+                                    <tr>
+                                        <td
+                                            style="width: 140px; color: var(--text-muted); border: none; padding: 6px 0;">
+                                            ชื่อครุภัณฑ์</td>
+                                        <td style="border: none; padding: 6px 0; font-weight: 500;" id="dtName">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: var(--text-muted); border: none; padding: 6px 0;">ประเภท</td>
+                                        <td style="border: none; padding: 6px 0;" id="dtCategory">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: var(--text-muted); border: none; padding: 6px 0;">ยี่ห้อ /
+                                            รุ่น</td>
+                                        <td style="border: none; padding: 6px 0;" id="dtBrandModel">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: var(--text-muted); border: none; padding: 6px 0;">Serial No.
+                                        </td>
+                                        <td style="border: none; padding: 6px 0;" id="dtSerial">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: var(--text-muted); border: none; padding: 6px 0;">แผนกประจำ
+                                        </td>
+                                        <td style="border: none; padding: 6px 0;" id="dtHomeDept">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: var(--text-muted); border: none; padding: 6px 0;">
+                                            แผนกใช้งานปัจจุบัน</td>
+                                        <td style="border: none; padding: 6px 0; color: var(--accent); font-weight: 600;"
+                                            id="dtCurrentDept">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: var(--text-muted); border: none; padding: 6px 0;">ราคาที่ซื้อ
+                                        </td>
+                                        <td style="border: none; padding: 6px 0;" id="dtPrice">-</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="color: var(--text-muted); border: none; padding: 6px 0;">วันหมดประกัน
+                                        </td>
+                                        <td style="border: none; padding: 6px 0;" id="dtWarranty">-</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div style="margin-top: 16px;">
+                                <h4 style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px;">
+                                    รายละเอียดสเปก:</h4>
+                                <div style="background: var(--bg-card-hover); padding: 12px; border-radius: var(--radius-sm); font-size: 0.85rem; min-height: 80px;"
+                                    id="dtSpec">-</div>
+                            </div>
+                        </div>
+
+                        <div
+                            style="width: 280px; text-align: center; border-left: 1px solid var(--border); padding-left: 24px;">
+                            <h4 style="font-size: 1rem; margin-bottom: 16px;">QR Code ครุภัณฑ์</h4>
+                            <img id="qrImage" src="" alt="QR Code"
+                                style="width: 200px; height: 200px; border-radius: 8px; border: 1px solid #ddd; background: #fff; padding: 8px;">
+                            <div id="qrId"
+                                style="margin-top: 12px; font-weight: bold; font-size: 1.1rem; color: var(--primary-light);">
+                            </div>
+                            <a href="#" id="btnPrintQr" class="btn btn-ghost btn-sm" style="margin-top: 16px;"
+                                target="_blank">พิมพ์สติกเกอร์ QR Code</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- History Tabs -->
+                <div class="card" style="grid-column: span 2;">
+                    <div class="tabs">
+                        <button class="tab active" onclick="switchTab(this, 'tab-repairs')">ประวัติการซ่อม</button>
+                        <button class="tab" onclick="switchTab(this, 'tab-loans')">ประวัติการยืม-คืน</button>
+                    </div>
+
+                    <div id="tab-repairs" class="tab-content active">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                            <h3 style="font-size: 1rem;">รายการซ่อมบำรุง</h3>
+                            <button class="btn btn-sm btn-primary" id="btnAddRepair" style="display: none;"
+                                onclick="openRepairModal()">+ บันทึกการซ่อม</button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table id="repairsTable">
+                                <thead>
+                                    <tr>
+                                        <th>วันที่ส่งซ่อม</th>
+                                        <th>ปัญหาที่พบ</th>
+                                        <th>การแก้ไข / อะไหล่</th>
+                                        <th>ค่าใช้จ่าย</th>
+                                        <th>ช่างซ่อม</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="5" class="empty-state">ไม่มีประวัติการซ่อม</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="tab-loans" class="tab-content">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                            <h3 style="font-size: 1rem;">ประวัติการยืม-คืน</h3>
+                        </div>
+                        <div class="table-wrapper">
+                            <table id="loansTable">
+                                <thead>
+                                    <tr>
+                                        <th>วันที่ยืม</th>
+                                        <th>ยืมจาก -> ไปยังแผนก</th>
+                                        <th>วัตถุประสงค์</th>
+                                        <th>สถานะ</th>
+                                        <th>วันที่คืน</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="5" class="empty-state">ไม่มีประวัติการยืม</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals will be added via JS -->
+    <div id="modalContainer"></div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let currentEqId = null;
+
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+            initSidebar('equipment');
+
+            const urlParams = new URLSearchParams(window.location.search);
+            currentEqId = urlParams.get('id');
+
+            if (!currentEqId) {
+                window.location.href = '/equipment-list.html';
+                return;
+            }
+
+            if (user.role === 'admin') {
+                document.getElementById('btnEdit').style.display = 'inline-flex';
+                document.getElementById('btnAddRepair').style.display = 'inline-block';
+            }
+
+            await loadEqData();
+            await loadQrCode();
+        }
+
+        function switchTab(btn, tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        async function loadEqData() {
+            try {
+                const data = await API.get(`/api/equipment/${currentEqId}`);
+
+                document.getElementById('eqName').innerText = data.asset_no;
+                document.getElementById('eqAssetNoHeader').innerText = `${data.asset_no} - ${data.asset_name}`;
+
+                document.getElementById('dtName').innerText = data.asset_name || '-';
+                document.getElementById('dtCategory').innerText = data.category_name || '-';
+                document.getElementById('dtBrandModel').innerText = `${data.brand || ''} ${data.model || ''}`;
+                document.getElementById('dtSerial').innerText = data.serial_no || '-';
+                document.getElementById('dtHomeDept').innerText = data.home_dept_name || '-';
+                document.getElementById('dtCurrentDept').innerText = data.current_dept_name || '-';
+                document.getElementById('dtPrice').innerText = data.purchase_price ? `฿${formatCurrency(parseFloat(data.purchase_price))}` : '-';
+                document.getElementById('dtWarranty').innerText = formatDate(data.warranty_expire);
+                document.getElementById('dtSpec').innerText = data.spec || '-';
+
+                document.getElementById('eqStatusBadge').innerHTML = statusBadge(data.status);
+                document.getElementById('btnEdit').href = `/equipment-form.html?id=${currentEqId}`;
+                document.getElementById('btnPrintQr').href = `/qr-print.html?id=${currentEqId}`;
+
+                if (data.status === 'active' || data.status === 'available') {
+                    document.getElementById('btnLoan').style.display = 'inline-flex';
+                }
+
+                // Render Repairs
+                if (data.repairs && data.repairs.length > 0) {
+                    document.querySelector('#repairsTable tbody').innerHTML = data.repairs.map(r => `
+            <tr>
+              <td>${formatDate(r.repair_date)}</td>
+              <td>${r.problem_desc || '-'}</td>
+              <td>
+                <div style="font-size:0.8rem">${r.fix_desc || '-'}</div>
+                <div style="color:var(--text-muted); font-size:0.75rem">${r.parts_replaced ? 'อะไหล่: ' + r.parts_replaced : ''}</div>
+              </td>
+              <td>${r.cost > 0 ? '฿' + formatCurrency(r.cost) : '-'}</td>
+              <td>${r.technician || '-'}</td>
+            </tr>
+          `).join('');
+                }
+
+                // Render Loans
+                if (data.loans && data.loans.length > 0) {
+                    document.querySelector('#loansTable tbody').innerHTML = data.loans.map(l => `
+            <tr>
+              <td>${formatDate(l.loan_date)}</td>
+              <td>${l.from_dept || 'ฝ่าย IT'} ➔ <strong>${l.to_dept || '-'}</strong></td>
+              <td>${l.purpose || '-'}</td>
+              <td>${loanStatusBadge(l.status)}</td>
+              <td>${l.actual_return_date ? formatDateTime(l.actual_return_date) : '-'}</td>
+            </tr>
+          `).join('');
+                }
+
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function loadQrCode() {
+            try {
+                const data = await API.get(`/api/equipment/${currentEqId}/qr`);
+                document.getElementById('qrImage').src = data.qr;
+                document.getElementById('qrId').innerText = data.asset_no;
+            } catch (err) {
+                console.error('Failed to load QR');
+            }
+        }
+
+        // Modal functions
+        function createModal(id, title, formHtml, submitAction) {
+            const container = document.getElementById('modalContainer');
+            const html = `
+        <div class="modal-overlay" id="${id}">
+          <div class="modal">
+            <div class="modal-header">
+              <h3>${title}</h3>
+              <button class="modal-close" onclick="closeModal('${id}')">&times;</button>
+            </div>
+            <form id="${id}-form">
+              <div class="modal-body">${formHtml}</div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('${id}')">ยกเลิก</button>
+                <button type="submit" class="btn btn-primary">บันทึกข้อมูล</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+            container.innerHTML += html;
+            document.getElementById(`${id}-form`).addEventListener('submit', (e) => {
+                e.preventDefault();
+                submitAction(e, id);
+            });
+        }
+
+        function openModal(id) { document.getElementById(id).classList.add('show'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+        // Init Modals
+        window.addEventListener('load', () => {
+            // Setup Repair Modal
+            createModal('modalRepair', 'บันทึกการซ่อมบำรุง', `
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label>วันที่ซ่อม/ส่งซ่อม *</label>
+            <input type="date" id="repDate" class="form-control" required value="${new Date().toISOString().split('T')[0]}">
+          </div>
+          <div class="form-group full-width">
+            <label>ปัญหาที่พบ (อาการเสีย) *</label>
+            <textarea id="repProb" class="form-control" required></textarea>
+          </div>
+          <div class="form-group full-width">
+            <label>วิธีการแก้ไข (ถ้ามี)</label>
+            <textarea id="repFix" class="form-control"></textarea>
+          </div>
+          <div class="form-group">
+            <label>อะไหล่ที่เปลี่ยน</label>
+            <input type="text" id="repParts" class="form-control">
+          </div>
+          <div class="form-group">
+            <label>ค่าใช้จ่าย (บาท)</label>
+            <input type="number" step="0.01" id="repCost" class="form-control" value="0">
+          </div>
+          <div class="form-group">
+            <label>ช่างผู้ซ่อม / บริษัท</label>
+            <input type="text" id="repTech" class="form-control">
+          </div>
+          <div class="form-group">
+            <label style="display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" id="repBroken" value="1">
+              เปลี่ยนสถานะเครื่องเป็น "ชำรุดรอซ่อม"
+            </label>
+          </div>
+        </div>
+      `, async (e, id) => {
+                try {
+                    const body = {
+                        repair_date: document.getElementById('repDate').value,
+                        problem_desc: document.getElementById('repProb').value,
+                        fix_desc: document.getElementById('repFix').value,
+                        parts_replaced: document.getElementById('repParts').value,
+                        cost: parseFloat(document.getElementById('repCost').value) || 0,
+                        technician: document.getElementById('repTech').value,
+                        mark_broken: document.getElementById('repBroken').checked
+                    };
+                    await API.post(`/api/repairs/equipment/${currentEqId}`, body);
+                    closeModal(id);
+                    showToast('บันทึกประวัติการซ่อมสำเร็จ');
+                    loadEqData();
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
+
+            // Setup Loan form placeholder (will be replaced by full loan-management but adding shortcut here)
+        });
+
+        function openRepairModal() { openModal('modalRepair'); }
+        function openBorrowModal() {
+            window.location.href = `/loan-management.html?asset=${currentEqId}`;
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

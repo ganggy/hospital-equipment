@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <title>พิมพ์สติกเกอร์ QR Code</title>
+    <style>
+        body {
+            font-family: 'Sarabun', 'Prompt', sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #f1f5f9;
+        }
+
+        .sticker {
+            width: 50mm;
+            height: 50mm;
+            background: white;
+            border: 1px solid #000;
+            padding: 4mm;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .hospital-title {
+            font-size: 8pt;
+            font-weight: bold;
+            margin-bottom: 2mm;
+            text-align: center;
+        }
+
+        .qr-img {
+            width: 25mm;
+            height: 25mm;
+            margin-bottom: 2mm;
+        }
+
+        .asset-no {
+            font-size: 9pt;
+            font-weight: bold;
+            margin-bottom: 1mm;
+            text-align: center;
+        }
+
+        .asset-name {
+            font-size: 7pt;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+
+        .no-print {
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            background: #0d7377;
+            color: white;
+            text-decoration: none;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+                align-items: flex-start;
+            }
+
+            .no-print {
+                display: none;
+            }
+
+            .sticker {
+                box-shadow: none;
+                border: none;
+            }
+
+            /* or keep border based on label paper */
+            @page {
+                size: auto;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="no-print" style="text-align: center;">
+        <h2>ตัวอย่างสติกเกอร์ QR Code</h2>
+        <p>ขนาดสติกเกอร์ 50x50 mm</p>
+        <button class="no-print" onclick="window.print()">🖨️ สั่งพิมพ์ (Ctrl+P)</button>
+        <br><br>
+        <a href="#" onclick="window.history.back()" style="color:#0d7377;">กลับหน้าเดิม</a>
+    </div>
+
+    <div class="sticker">
+        <div class="hospital-title">รพ.โคกศรีสุพรรณ</div>
+        <img id="qrImg" class="qr-img" src="" alt="QR">
+        <div class="asset-no" id="assetNo">กำลังโหลด...</div>
+        <div class="asset-name" id="assetName">-</div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        async function init() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const id = urlParams.get('id');
+            if (!id) return;
+            try {
+                const data = await API.get(`/api/equipment/${id}/qr`);
+                document.getElementById('qrImg').src = data.qr;
+                document.getElementById('assetNo').innerText = data.asset_no;
+                document.getElementById('assetName').innerText = data.asset_name;
+
+                // Auto print prompt
+                setTimeout(() => window.print(), 1000);
+            } catch (err) {
+                document.getElementById('assetNo').innerText = 'ไม่พบข้อมูล';
+            }
+        }
+        init();
+    </script>
+</body>
+
+</html>

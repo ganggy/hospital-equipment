@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>สแกน QR Code - รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>สแกน QR Code ครุภัณฑ์</h2>
+                    <div class="breadcrumb">หน้าหลัก / สแกน QR Code</div>
+                </div>
+            </div>
+
+            <div class="card" style="max-width: 600px; margin: 0 auto; text-align: center;">
+                <div class="card-header" style="justify-content: center;">
+                    <h3>กล้องสแกนเนอร์</h3>
+                </div>
+
+                <div id="reader"
+                    style="width: 100%; border-radius: 8px; overflow: hidden; margin-bottom: 20px; border: 2px solid var(--border);">
+                </div>
+
+                <div id="scanResult"
+                    style="display: none; padding: 20px; background: var(--bg-card-hover); border-radius: var(--radius-sm); border: 1px solid var(--primary);">
+                    <div style="font-size: 2rem; margin-bottom: 10px;">✅</div>
+                    <h4 style="color: var(--accent); margin-bottom: 8px;">พบข้อมูลครุภัณฑ์</h4>
+                    <p id="resultAssetNo" style="font-size: 1.2rem; font-weight: bold; margin-bottom: 16px;"></p>
+                    <button class="btn btn-primary" id="btnViewDetail">ดูรายละเอียด</button>
+                    <button class="btn btn-ghost" onclick="resetScanner()">สแกนใหม่</button>
+                </div>
+
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 20px;">
+                    อนุญาตให้เว็บเบราว์เซอร์เข้าถึงกล้องของคุณ เพื่อสแกน QR Code ที่ติดอยู่บนครุภัณฑ์
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let html5QrcodeScanner;
+        let handlingScan = false;
+
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+            initSidebar('scan');
+            startScanner();
+        }
+
+        function normalizeQrText(input) {
+            let raw = String(input || '').trim();
+            raw = raw.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+            try {
+                const decoded = decodeURIComponent(raw);
+                if (decoded && decoded !== raw) raw = decoded.trim();
+            } catch (e) {
+                // ignore malformed URI sequences
+            }
+            try {
+                raw = raw.normalize('NFC');
+            } catch (e) {
+                // ignore normalize errors
+            }
+            return raw;
+        }
+
+        function parseQrPayload(decodedText) {
+            const raw = normalizeQrText(decodedText);
+            if (!raw) return {};
+
+            // 1) JSON payload (new format)
+            try {
+                const data = JSON.parse(raw);
+                if (data && typeof data === 'object') {
+                    if (data.id || data.equipment_id) {
+                        return { id: String(data.id || data.equipment_id), asset_no: data.asset_no || '' };
+                    }
+                    if (data.asset_no || data.assetNo || data.code) {
+                        return { asset_no: String(data.asset_no || data.assetNo || data.code).trim() };
+                    }
+                }
+            } catch (e) {
+                // continue fallback parsing
+            }
+
+            // 2) URL payload (...?id=123)
+            try {
+                const url = new URL(raw);
+                const urlId = url.searchParams.get('id');
+                if (urlId) return { id: String(urlId).trim() };
+            } catch (e) {
+                // not URL
+            }
+
+            // 3) Numeric ID payload
+            if (/^\d+$/.test(raw)) {
+                return { id: raw };
+            }
+
+            // 4) Try to extract id from any raw text
+            const idMatch = raw.match(/(?:^|[^\d])id["'=:\s]*?(\d+)(?:[^\d]|$)/i) || raw.match(/(?:\?|&)id=(\d+)/i);
+            if (idMatch && idMatch[1]) {
+                return { id: idMatch[1] };
+            }
+
+            // 5) Assume plain asset_no payload
+            return { asset_no: raw };
+        }
+
+        function showScanResult(assetNo, id) {
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.pause(true);
+            }
+            document.getElementById('reader').style.display = 'none';
+            document.getElementById('scanResult').style.display = 'block';
+            document.getElementById('resultAssetNo').innerText = assetNo || `ID: ${id}`;
+            document.getElementById('btnViewDetail').onclick = () => {
+                window.location.href = `/equipment-detail.html?id=${id}`;
+            };
+        }
+
+        async function resolveByAssetNo(assetNo) {
+            try {
+                const data = await API.get(`/api/equipment/by-asset-no?asset_no=${encodeURIComponent(assetNo)}`);
+                return data;
+            } catch (err) {
+                const fallback = await API.get(`/api/equipment?search=${encodeURIComponent(assetNo)}&page=1&limit=20`);
+                const rows = Array.isArray(fallback.data) ? fallback.data : [];
+                const exact = rows.find(r => String(r.asset_no || '').trim() === assetNo);
+                if (exact) return exact;
+                if (rows.length === 1) return rows[0];
+                throw err;
+            }
+        }
+
+        async function resolveById(id) {
+            const eq = await API.get(`/api/equipment/${encodeURIComponent(id)}`);
+            return { id: eq.id, asset_no: eq.asset_no || `ID: ${eq.id}` };
+        }
+
+        async function onScanSuccess(decodedText, decodedResult) {
+            if (handlingScan) return;
+            handlingScan = true;
+
+            try {
+                const parsed = parseQrPayload(decodedText);
+
+                if (parsed.id) {
+                    const foundById = await resolveById(parsed.id);
+                    showScanResult(foundById.asset_no || parsed.asset_no || '', foundById.id || parsed.id);
+                    return;
+                }
+
+                if (parsed.asset_no) {
+                    const found = await resolveByAssetNo(parsed.asset_no);
+                    showScanResult(found.asset_no, found.id);
+                    return;
+                }
+
+                showToast('ไม่พบข้อมูลที่อ่านได้จาก QR นี้', 'error');
+            } catch (e) {
+                showToast('ไม่พบครุภัณฑ์จาก QR นี้ กรุณาตรวจสอบสติกเกอร์หรือทดลองสแกนใหม่', 'error');
+                console.warn('QR scan failed:', normalizeQrText(decodedText), e);
+                if (html5QrcodeScanner) {
+                    setTimeout(() => html5QrcodeScanner.resume(), 1200);
+                }
+            } finally {
+                handlingScan = false;
+            }
+        }
+
+        function onScanFailure(error) {
+            // ignore empty scan frames
+        }
+
+        function startScanner() {
+            html5QrcodeScanner = new Html5QrcodeScanner(
+                "reader",
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+        /* verbose= */ false
+            );
+            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+        }
+
+        function resetScanner() {
+            document.getElementById('scanResult').style.display = 'none';
+            document.getElementById('reader').style.display = 'block';
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.resume();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

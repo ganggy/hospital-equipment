@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <title>รายการครุภัณฑ์ทั้งหมด - รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>รายการครุภัณฑ์ทั้งหมด</h2>
+                    <div class="breadcrumb">หน้าหลัก / ครุภัณฑ์ทั้งหมด</div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <a href="/scan.html" class="btn btn-warning"><span class="icon">📷</span> สแกน QR Code</a>
+                    <a href="/equipment-form.html" class="btn btn-primary" id="btnAddEquipment"><span
+                            class="icon">➕</span>
+                        เพิ่มครุภัณฑ์ใหม่</a>
+                </div>
+            </div>
+
+            <div class="card">
+                <form id="filterForm" class="filter-bar">
+                    <div class="search-input">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="search" class="form-control"
+                            placeholder="ค้นหาตามเลขครุภัณฑ์, ชื่อ, ยี่ห้อ, Serial No...">
+                    </div>
+                    <select id="filterCategory" class="form-control">
+                        <option value="">-- ทุกประเภท --</option>
+                    </select>
+                    <select id="filterDept" class="form-control">
+                        <option value="">-- ทุกแผนก --</option>
+                    </select>
+                    <select id="filterStatus" class="form-control">
+                        <option value="">-- ทุกสถานะ --</option>
+                        <option value="active">ใช้งาน (Active)</option>
+                        <option value="broken">ชำรุดรอซ่อม (Broken)</option>
+                        <option value="retired">ปลดระวาง (Retired)</option>
+                        <option value="available">ว่าง (Available)</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">ค้นหา</button>
+                    <button type="button" class="btn btn-ghost" onclick="resetFilters()">ล้างค่า</button>
+                </form>
+
+                <div class="table-wrapper">
+                    <table id="equipmentTable">
+                        <thead>
+                            <tr>
+                                <th>เลขครุภัณฑ์</th>
+                                <th>ชื่อ / ยี่ห้อ / รุ่น</th>
+                                <th>ประเภท</th>
+                                <th>แผนกที่ใช้งานปัจจุบัน</th>
+                                <th>สถานะ</th>
+                                <th>จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="6" class="empty-state loading">กำลังโหลดข้อมูล...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="pagination" style="display: flex; justify-content: center; gap: 4px; margin-top: 20px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+            initSidebar('equipment');
+
+            if (user.role !== 'admin') {
+                const btnAdd = document.getElementById('btnAddEquipment');
+                if (btnAdd) btnAdd.style.display = 'none';
+            }
+
+            await loadCategories('filterCategory');
+            await loadDepartments('filterDept');
+
+            document.getElementById('filterForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                currentPage = 1;
+                loadData();
+            });
+
+            loadData();
+        }
+
+        function resetFilters() {
+            document.getElementById('search').value = '';
+            document.getElementById('filterCategory').value = '';
+            document.getElementById('filterDept').value = '';
+            document.getElementById('filterStatus').value = '';
+            currentPage = 1;
+            loadData();
+        }
+
+        async function loadData() {
+            const tbody = document.querySelector('#equipmentTable tbody');
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state loading">กำลังโหลดข้อมูล...</td></tr>';
+
+            try {
+                const query = new URLSearchParams({
+                    page: currentPage,
+                    limit: 20,
+                    search: document.getElementById('search').value,
+                    category_id: document.getElementById('filterCategory').value,
+                    dept_id: document.getElementById('filterDept').value,
+                    status: document.getElementById('filterStatus').value
+                }).toString();
+
+                const data = await API.get(`/api/equipment?${query}`);
+
+                const user = JSON.parse(sessionStorage.getItem('user') || '{}');
+
+                if (data.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">ไม่พบข้อมูลที่ค้นหา</td></tr>';
+                } else {
+                    tbody.innerHTML = data.data.map(item => `
+            <tr>
+              <td><strong>${item.asset_no}</strong></td>
+              <td>
+                <div style="font-weight: 500">${item.asset_name}</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted)">
+                  ${item.brand || ''} ${item.model || ''}
+                </div>
+              </td>
+              <td>${item.category_name || '-'}</td>
+              <td>${item.current_dept_name || '-'}</td>
+              <td>${statusBadge(item.status)}</td>
+              <td>
+                <a href="/equipment-detail.html?id=${item.id}" class="btn btn-sm btn-ghost">ดูข้อมูล</a>
+                ${user.role === 'admin' ? `<a href="/equipment-form.html?id=${item.id}" class="btn btn-sm btn-ghost">แก้ไข</a>` : ''}
+              </td>
+            </tr>
+          `).join('');
+                }
+
+                renderPagination(data.total, data.limit, data.page);
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color:var(--danger)">เกิดข้อผิดพลาด: ${err.message}</td></tr>`;
+            }
+        }
+
+        function renderPagination(total, limit, current) {
+            totalPages = Math.ceil(total / limit) || 1;
+            const pages = document.getElementById('pagination');
+            let html = '';
+
+            if (current > 1) {
+                html += `<button class="btn btn-sm btn-ghost" onclick="changePage(${current - 1})">ก่อนหน้า</button>`;
+            }
+
+            let start = Math.max(1, current - 2);
+            let end = Math.min(totalPages, current + 2);
+
+            for (let i = start; i <= end; i++) {
+                html += `<button class="btn btn-sm ${i === current ? 'btn-primary' : 'btn-ghost'}" onclick="changePage(${i})">${i}</button>`;
+            }
+
+            if (current < totalPages) {
+                html += `<button class="btn btn-sm btn-ghost" onclick="changePage(${current + 1})">ถัดไป</button>`;
+            }
+
+            pages.innerHTML = html;
+        }
+
+        function changePage(p) {
+            if (p < 1 || p > totalPages) return;
+            currentPage = p;
+            loadData();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

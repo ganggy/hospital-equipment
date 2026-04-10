@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+*.log
+npm-debug.log*
+
+# Local artifacts
+out.txt
+charset_out.txt
+e2e.json
+test3_out.txt
+test3_output.json
+
+# Nested duplicate workspace
+hospital-equipment/

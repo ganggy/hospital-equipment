@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จัดการผู้ใช้งาน - ระบบครุภัณฑ์ รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+
+        .modal-content {
+            background-color: #1a2235;
+            margin: 10% auto;
+            padding: 20px;
+            border: 1px solid var(--border);
+            width: 400px;
+            border-radius: 8px;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>จัดการผู้ใช้งานระบบ</h2>
+                    <div class="breadcrumb">หน้าหลัก / ความปลอดภัย / จัดการผู้ใช้งาน</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>รายชื่อผู้เข้าใช้งานระบบครุภัณฑ์</h3>
+                </div>
+                <div class="table-wrapper">
+                    <table id="usersTable">
+                        <thead>
+                            <tr>
+                                <th>ชื่อผู้ใช้ (HosXP)</th>
+                                <th>ชื่อ-นามสกุล</th>
+                                <th>แผนก</th>
+                                <th>สิทธิ์</th>
+                                <th>จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="5" class="empty-state">กำลังโหลดข้อมูล...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Reset Modal -->
+    <div id="resetModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-top: 0; border-bottom: 1px solid var(--border); padding-bottom: 10px;">รีเซ็ตรหัสผ่าน</h3>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 15px;">ระบุรหัสผ่านใหม่ สำหรับผู้ใช้:
+                <strong id="resetTargetUser" style="color: var(--accent);"></strong>
+            </p>
+
+            <form id="resetForm">
+                <input type="hidden" id="resetUsername">
+                <div class="form-group">
+                    <label>รหัสผ่านใหม่</label>
+                    <input type="password" id="adminNewPassword" class="form-control" required minlength="6">
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="button" class="btn btn-ghost" style="flex: 1;" onclick="closeModal()">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary" style="flex: 1;"
+                        id="btnConfirmReset">ยืนยันการตั้งค่า</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+            if (user.role !== 'admin') {
+                showToast('คุณไม่มีสิทธิ์เข้าถึงหน้านี้', 'error');
+                setTimeout(() => window.location.href = '/dashboard.html', 1500);
+                return;
+            }
+            initSidebar('users');
+            await loadUsers();
+        }
+
+        async function loadUsers() {
+            const tbody = document.querySelector('#usersTable tbody');
+            try {
+                const users = await API.get('/api/auth/users');
+                if (users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">ไม่มีข้อมูลผู้ใช้งาน</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = users.map(u => `
+                    <tr>
+                        <td style="font-weight: 500;">${u.username}</td>
+                        <td>${u.fullname}</td>
+                        <td>${u.department || '-'}</td>
+                        <td><span class="badge ${u.role === 'admin' ? 'badge-active' : 'badge-available'}">${u.role}</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-ghost" onclick="openResetModal('${u.username}', '${u.fullname}')" style="color: var(--warning); border-color: rgba(234, 179, 8, 0.3);">🔑 รีเซ็ตรหัสผ่าน</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color: var(--danger);">ไม่สามารถดึงข้อมูลได้: ${e.message}</td></tr>`;
+            }
+        }
+
+        function openResetModal(username, fullname) {
+            document.getElementById('resetUsername').value = username;
+            document.getElementById('resetTargetUser').innerText = `${fullname} (${username})`;
+            document.getElementById('adminNewPassword').value = '';
+            document.getElementById('resetModal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('resetModal').style.display = 'none';
+        }
+
+        document.getElementById('resetForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnConfirmReset');
+            btn.innerHTML = 'กำลังบันทึก...';
+            btn.disabled = true;
+
+            const targetUsername = document.getElementById('resetUsername').value;
+            const newPassword = document.getElementById('adminNewPassword').value;
+
+            try {
+                const res = await API.post('/api/auth/admin-reset-password', {
+                    targetUsername, newPassword
+                });
+                showToast(res.message || 'รีเซ็ตรหัสผ่านเรียบร้อย', 'success');
+                closeModal();
+            } catch (err) {
+                showToast(err.message || 'การรีเซ็ตรหัสผ่านล้มเหลว', 'error');
+            } finally {
+                btn.innerHTML = 'ยืนยันการตั้งค่า';
+                btn.disabled = false;
+            }
+        });
+
+        // Close modal when clicking outside
+        window.onclick = function (event) {
+            if (event.target == document.getElementById('resetModal')) {
+                closeModal();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>

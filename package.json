@@ -1,0 +1,23 @@
+{
+  "name": "hospital-equipment",
+  "version": "1.0.0",
+  "description": "ระบบบริหารจัดการครุภัณฑ์โรงพยาบาลโคกศรีสุพรรณ",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "connect-session-sequelize": "^7.1.7",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.1",
+    "express-session": "^1.19.0",
+    "iconv-lite": "^0.7.2",
+    "md5": "^2.3.0",
+    "multer": "^2.0.2",
+    "mysql2": "^3.18.0",
+    "qrcode": "^1.5.4"
+  }
+}

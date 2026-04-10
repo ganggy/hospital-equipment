@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ตั้งค่าระบบ - ระบบครุภัณฑ์</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .settings-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .settings-card {
+            background: var(--surface);
+            padding: 2rem;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+        }
+
+        .settings-card h2 {
+            margin-top: 0;
+            color: var(--primary);
+            margin-bottom: 1.5rem;
+            font-size: 1.25rem;
+        }
+
+        .slider-container {
+            margin-top: 1rem;
+        }
+
+        .slider-container input[type="range"] {
+            width: 100%;
+        }
+
+        .logo-preview-box {
+            background: var(--surface-hover);
+            padding: 1rem;
+            border-radius: var(--radius-md);
+            text-align: center;
+            margin-bottom: 1rem;
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo-preview-box img {
+            max-width: 100%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar"></aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="page-header">
+                <div>
+                    <h1 class="page-title">ตั้งค่าระบบ</h1>
+                    <div class="page-subtitle">จัดการรูปภาพโลโก้และการเชื่อมต่อฐานข้อมูล HOSxP</div>
+                </div>
+            </header>
+
+            <div class="settings-container">
+                <!-- Logo Settings -->
+                <div class="settings-card">
+                    <h2>ปรับแต่งโลโก้</h2>
+
+                    <div class="logo-preview-box">
+                        <img src="/img/logo.png" id="logoPreview" alt="Logo Preview"
+                            onerror="this.style.display='none'">
+                    </div>
+
+                    <form id="logoForm">
+                        <div class="form-group">
+                            <label>อัปโหลดโลโก้ใหม่ (PNG, JPG)</label>
+                            <input type="file" id="logoFile" accept="image/*" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="btnUploadLogo">อัปโหลด</button>
+                    </form>
+
+                    <hr style="margin: 2rem 0; border-color: var(--border);">
+
+                    <div class="form-group">
+                        <label>ปรับขนาดโลโก้: <span id="logoSizeDisplay">0</span>px</label>
+                        <div class="slider-container">
+                            <input type="range" id="logoWidthSlider" min="50" max="400" value="250"
+                                oninput="updateLogoPreview(this.value)">
+                        </div>
+                        <small class="text-muted">ขนาดแนะนำ 200-250px</small>
+                    </div>
+                    <button type="button" class="btn btn-secondary" onclick="saveConfig()">บันทึกขนาดโลโก้</button>
+                </div>
+
+                <!-- Database Connections -->
+                <div class="settings-card">
+                    <h2>การเชื่อมต่อฐานข้อมูล (Database)</h2>
+                    <form id="dbConfigForm">
+                        <div class="form-group">
+                            <label>IP Address เครื่องเซิร์ฟเวอร์ MySQL</label>
+                            <input type="text" id="db_host" class="form-control" placeholder="เช่น 192.168.1.250">
+                        </div>
+                        <div class="form-group">
+                            <label>ชื่อผู้ใช้งาน (Username)</label>
+                            <input type="text" id="db_user" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>รหัสผ่าน (Password)</label>
+                            <input type="password" id="db_pass" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>ชื่อฐานข้อมูล HOSxP</label>
+                            <input type="text" id="db_hos" class="form-control" placeholder="เช่น hos">
+                        </div>
+                        <div class="form-group">
+                            <label>ชื่อฐานข้อมูล ระบบครุภัณฑ์</label>
+                            <input type="text" id="db_equipment" class="form-control" placeholder="เช่น equipment">
+                        </div>
+
+                        <div style="margin-top: 1.5rem;">
+                            <button type="button" class="btn btn-primary"
+                                onclick="saveConfig()">บันทึกการตั้งค่า</button>
+                            <div class="text-muted" style="margin-top: 0.5rem; font-size: 0.85rem;">
+                                * หมายเหตุ: หลังจากบันทึกการเชื่อมต่อฐานข้อมูลใหม่แล้ว ระบบจำเป็นต้องรีสตาร์ทเซิร์ฟเวอร์
+                                Node.js เพื่อให้มีผลสมบูรณ์
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+            if (user.role !== 'admin') {
+                showToast('คุณไม่มีสิทธิ์เข้าถึงหน้านี้', 'error');
+                setTimeout(() => window.location.href = '/dashboard.html', 1500);
+                return;
+            }
+            initSidebar('settings');
+            await loadCurrentSettings();
+
+            // Logo Upload Handler
+            document.getElementById('logoForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const fileInput = document.getElementById('logoFile');
+                if (!fileInput.files[0]) return;
+
+                const formData = new FormData();
+                formData.append('logo', fileInput.files[0]);
+
+                const btn = document.getElementById('btnUploadLogo');
+                btn.disabled = true;
+                btn.textContent = 'กำลังอัปโหลด...';
+
+                try {
+                    const res = await fetch('/api/setup/logo', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        showToast('อัปโหลดโลโก้สำเร็จ');
+                        // Force refresh image cache
+                        document.getElementById('logoPreview').src = '/img/logo.png?t=' + data.timestamp;
+                        const sidebarLogo = document.querySelector('.sidebar-header img');
+                        if (sidebarLogo) sidebarLogo.src = '/img/logo.png?t=' + data.timestamp;
+                    } else {
+                        throw new Error(data.error || 'Upload failed');
+                    }
+                } catch (err) {
+                    showToast(err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'อัปโหลด';
+                }
+            });
+        });
+
+        async function loadCurrentSettings() {
+            try {
+                const data = await API.get('/api/setup/config');
+                if (data.success) {
+                    const c = data.config;
+                    document.getElementById('db_host').value = c.DB_HOST || '';
+                    document.getElementById('db_user').value = c.DB_USER || '';
+                    document.getElementById('db_pass').value = c.DB_PASS || '';
+                    document.getElementById('db_hos').value = c.DB_HOS || '';
+                    document.getElementById('db_equipment').value = c.DB_EQUIPMENT || '';
+
+                    if (c.LOGO_WIDTH) {
+                        document.getElementById('logoWidthSlider').value = c.LOGO_WIDTH;
+                        updateLogoPreview(c.LOGO_WIDTH);
+                    }
+                }
+            } catch (err) {
+                showToast('ไม่สามารถดึงการตั้งค่าได้', 'error');
+            }
+        }
+
+        function updateLogoPreview(width) {
+            document.getElementById('logoSizeDisplay').textContent = width;
+            const logo = document.getElementById('logoPreview');
+            if (logo) logo.style.width = width + 'px';
+        }
+
+        async function saveConfig() {
+            const updates = {
+                LOGO_WIDTH: document.getElementById('logoWidthSlider').value,
+                DB_HOST: document.getElementById('db_host').value,
+                DB_USER: document.getElementById('db_user').value,
+                DB_PASS: document.getElementById('db_pass').value,
+                DB_HOS: document.getElementById('db_hos').value,
+                DB_EQUIPMENT: document.getElementById('db_equipment').value
+            };
+
+            try {
+                const data = await API.post('/api/setup/config', updates);
+                if (data.success) {
+                    showToast('บันทึกการตั้งค่าแล้ว');
+                    loadSystemSettings(); // Refresh sidebar logo size
+                }
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    </script>
+</body>
+
+</html>

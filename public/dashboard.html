@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แดชบอร์ด - ระบบครุภัณฑ์ รพ.โคกศรีสุพรรณ</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar" id="sidebar"></div>
+
+        <div class="main-content">
+            <div class="page-header">
+                <div>
+                    <h2>ภาพรวมระบบครุภัณฑ์ (Dashboard)</h2>
+                    <div class="breadcrumb">หน้าหลัก / แดชบอร์ด</div>
+                </div>
+                <button class="btn btn-primary" onclick="window.location.href='/equipment-form.html'">
+                    + เพิ่มครุภัณฑ์ใหม่
+                </button>
+            </div>
+
+            <div class="stats-grid" id="summaryStats">
+                <div class="stat-card">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-value" id="statTotal">-</div>
+                    <div class="stat-label">ครุภัณฑ์ทั้งหมดในระบบ</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💻</div>
+                    <div class="stat-value" id="statActive">-</div>
+                    <div class="stat-label">กำลังใช้งาน (Active)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🔄</div>
+                    <div class="stat-value" id="statLoan">-</div>
+                    <div class="stat-label">ถูกยืมไปใช้งานต่างแผนก</div>
+                </div>
+                <div class="stat-card" style="border-left: 3px solid var(--danger);">
+                    <div class="stat-icon">🔧</div>
+                    <div class="stat-value" id="statBroken" style="color: var(--danger);">-</div>
+                    <div class="stat-label">ชำรุดรอซ่อม</div>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>สัดส่วนครุภัณฑ์ตามสถานะ</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>ครุภัณฑ์แยกตามแผนก 10 อันดับแรก</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="deptChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>ครุภัณฑ์ที่ใกล้หมดประกัน (ใน 90 วัน)</h3>
+                    <a href="/reports.html" class="btn btn-ghost btn-sm">ดูรายงานทั้งหมด</a>
+                </div>
+                <div class="table-wrapper">
+                    <table id="warrantyTable">
+                        <thead>
+                            <tr>
+                                <th>เลขครุภัณฑ์</th>
+                                <th>ชื่อ / รุ่น</th>
+                                <th>แผนกใช้งาน</th>
+                                <th>วันหมดประกัน</th>
+                                <th>เหลือเวลา</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="5" class="empty-state">กำลังโหลดข้อมูล...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        let statusChartInst = null;
+        let deptChartInst = null;
+
+        async function initDashboard() {
+            const user = await checkAuth();
+            if (!user) return;
+            initSidebar('dashboard');
+
+            try {
+                await loadSummary();
+                await loadDeptChart();
+                await loadWarranty();
+            } catch (err) {
+                showToast('ไม่สามารถโหลดข้อมูลแดชบอร์ดได้: ' + err.message, 'error');
+            }
+        }
+
+        async function loadSummary() {
+            const data = await API.get('/api/reports/summary');
+            document.getElementById('statTotal').innerText = formatNumber(data.total);
+            document.getElementById('statActive').innerText = formatNumber(data.active);
+            document.getElementById('statLoan').innerText = formatNumber(data.on_loan);
+            document.getElementById('statBroken').innerText = formatNumber(data.broken);
+
+            const ctx = document.getElementById('statusChart').getContext('2d');
+            statusChartInst = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['ใช้งาน (Active)', 'ชำรุด (Broken)', 'ปลดระวาง (Retired)', 'ว่าง (Available)'],
+                    datasets: [{
+                        data: [data.active || 0, data.broken || 0, data.retired || 0, (data.total - data.active - data.broken - data.retired) || 0],
+                        backgroundColor: ['#22c55e', '#ef4444', '#94a3b8', '#3b82f6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { color: '#e2e8f0', font: { family: 'Prompt' } } }
+                    }
+                }
+            });
+        }
+
+        async function loadDeptChart() {
+            const data = await API.get('/api/reports/by-department');
+            const top10 = data.slice(0, 10);
+
+            const ctx = document.getElementById('deptChart').getContext('2d');
+            deptChartInst = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: top10.map(d => d.dept_name.substring(0, 15) + (d.dept_name.length > 15 ? '...' : '')),
+                    datasets: [{
+                        label: 'จำนวนครุภัณฑ์',
+                        data: top10.map(d => d.equipment_count),
+                        backgroundColor: '#0d7377',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                        x: { ticks: { color: '#94a3b8', font: { family: 'Prompt', size: 10 } }, grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        async function loadWarranty() {
+            const data = await API.get('/api/reports/warranty');
+            const tbody = document.querySelector('#warrantyTable tbody');
+
+            // Filter only <= 90 days
+            const expiring = data.filter(d => d.days_remaining <= 90);
+
+            if (expiring.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-state">ไม่มีครุภัณฑ์ที่ใกล้หมดประกันในช่วง 90 วันนี้</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = expiring.map(row => {
+                let spanClass = row.days_remaining < 30 ? 'color: var(--danger); font-weight: bold;' : 'color: var(--warning);';
+                return `
+          <tr>
+            <td><a href="/equipment-detail.html?id=${row.id}" style="color: var(--accent);">${row.asset_no}</a></td>
+            <td>${row.asset_name} ${row.brand ? `(${row.brand})` : ''}</td>
+            <td>${row.current_dept || '-'}</td>
+            <td>${formatDate(row.warranty_expire)}</td>
+            <td style="${spanClass}">${row.days_remaining} วัน</td>
+          </tr>
+        `;
+            }).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', initDashboard);
+    </script>
+</body>
+
+</html>
